@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ElevenLabs STT API V2 Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        #startBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #startBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #stopBtn {
+            background: #f44336;
+            color: white;
+        }
+
+        #stopBtn:hover:not(:disabled) {
+            background: #da190b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(244, 67, 54, 0.4);
+        }
+
+        #stopBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        #clearBtn {
+            background: #ff9800;
+            color: white;
+        }
+
+        #clearBtn:hover {
+            background: #e68900;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.4);
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        .status.idle {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status.recording {
+            background: #e8f5e9;
+            color: #388e3c;
+            animation: pulse 2s infinite;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .transcript-container {
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 20px;
+            height: 450px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .transcript-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .transcript-container::-webkit-scrollbar-track {
+            background: #e0e0e0;
+            border-radius: 4px;
+        }
+
+        .transcript-container::-webkit-scrollbar-thumb {
+            background: #999;
+            border-radius: 4px;
+        }
+
+        .transcript-container::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+
+        .transcript-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 4px solid #667eea;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .transcript-item.final {
+            border-left-color: #4caf50;
+        }
+
+        .transcript-item .text {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .transcript-item .meta {
+            font-size: 12px;
+            color: #999;
+            margin-top: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 60px 20px;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        .recording-indicator {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            background: #f44336;
+            color: white;
+            border-radius: 50px;
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            box-shadow: 0 4px 12px rgba(244, 67, 54, 0.3);
+            animation: pulse 2s infinite;
+        }
+
+        .recording-indicator.active {
+            display: flex;
+        }
+
+        .recording-dot {
+            width: 12px;
+            height: 12px;
+            background: white;
+            border-radius: 50%;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+    <div class="recording-indicator" id="recordingIndicator">
+        <div class="recording-dot"></div>
+        <span>Recording...</span>
+    </div>
+
+    <div class="container">
+        <h1>🎤 ElevenLabs STT Test</h1>
+        <p class="subtitle">실시간 한국어 음성 인식 테스트 (Scribe V2 - 150ms 지연)</p>
+
+        <div class="status idle" id="status">
+            대기 중... "Start Recording" 버튼을 눌러 시작하세요
+        </div>
+
+        <div class="mic-settings" style="background: #f5f5f5; padding: 12px; border-radius: 8px; margin-bottom: 15px;">
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #333; font-size: 13px;">
+                    🎧 오디오 입력 소스:
+                </label>
+                <div style="display: flex; gap: 8px;">
+                    <label style="flex: 1; cursor: pointer;">
+                        <input type="radio" name="audioSource" value="microphone" checked style="margin-right: 4px;">
+                        <span style="font-size: 13px;">🎤 마이크</span>
+                    </label>
+                    <label style="flex: 1; cursor: pointer;">
+                        <input type="radio" name="audioSource" value="system" style="margin-right: 4px;">
+                        <span style="font-size: 13px;">🔊 시스템 오디오</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="microphoneSettings">
+                <div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px;">
+                    <div>
+                        <label for="micSelect" style="display: block; margin-bottom: 4px; font-weight: 600; color: #333; font-size: 13px;">
+                            마이크 선택:
+                        </label>
+                        <select id="micSelect" style="width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #ddd; font-size: 13px;">
+                            <option value="">마이크를 선택하세요...</option>
+                        </select>
+                    </div>
+                    <button id="testMicBtn" style="padding: 6px 16px; background: #ff9800; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; height: fit-content; align-self: end;">
+                        테스트
+                    </button>
+                </div>
+            </div>
+
+            <div id="systemAudioSettings" style="display: none;">
+                <p style="font-size: 12px; color: #666; margin-bottom: 8px; line-height: 1.4;">
+                    💡 "Chrome 탭" 또는 "전체 화면"을 선택하고 오디오 공유를 활성화하세요
+                </p>
+            </div>
+
+            <div style="margin-bottom: 8px;">
+                <label style="display: block; margin-bottom: 4px; font-weight: 600; color: #333; font-size: 13px;">
+                    🔊 레벨:
+                </label>
+                <div style="background: #e0e0e0; height: 16px; border-radius: 8px; overflow: hidden;">
+                    <div id="micLevel" style="background: linear-gradient(90deg, #4caf50, #8bc34a); height: 100%; width: 0%; transition: width 0.1s;"></div>
+                </div>
+            </div>
+
+            <details style="margin-top: 8px;">
+                <summary style="cursor: pointer; font-weight: 600; color: #666; font-size: 13px; padding: 4px 0;">⚙️ VAD 설정 (Final 감지)</summary>
+                <div style="margin-top: 8px; padding: 8px; background: white; border-radius: 6px;">
+                    <div style="margin-bottom: 8px;">
+                        <label for="minSilence" style="display: block; margin-bottom: 4px; font-size: 12px; color: #555;">
+                            침묵 지속 시간 (ms): <span id="minSilenceValue">700</span>
+                        </label>
+                        <input type="range" id="minSilence" min="300" max="2000" step="100" value="700"
+                               style="width: 100%; height: 4px; border-radius: 2px; background: #ddd;">
+                    </div>
+                    <div style="margin-bottom: 8px;">
+                        <label for="vadThreshold" style="display: block; margin-bottom: 4px; font-size: 12px; color: #555;">
+                            VAD 감도: <span id="vadThresholdValue">0.5</span>
+                        </label>
+                        <input type="range" id="vadThreshold" min="0.1" max="0.9" step="0.1" value="0.5"
+                               style="width: 100%; height: 4px; border-radius: 2px; background: #ddd;">
+                    </div>
+                    <div>
+                        <label for="minSpeech" style="display: block; margin-bottom: 4px; font-size: 12px; color: #555;">
+                            최소 음성 길이 (ms): <span id="minSpeechValue">250</span>
+                        </label>
+                        <input type="range" id="minSpeech" min="100" max="1000" step="50" value="250"
+                               style="width: 100%; height: 4px; border-radius: 2px; background: #ddd;">
+                    </div>
+                    <p style="font-size: 11px; color: #999; margin-top: 8px; line-height: 1.4;">
+                        💡 침묵 시간을 짧게 하면 Final이 더 빨리 확정됩니다
+                    </p>
+                </div>
+            </details>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn">Start Recording</button>
+            <button id="stopBtn" disabled>Stop Recording</button>
+            <button id="clearBtn">Clear Transcript</button>
+        </div>
+
+        <div class="transcript-container" id="transcriptContainer">
+            <div class="empty-state">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                </svg>
+                <p>음성 인식 결과가 여기에 표시됩니다</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
